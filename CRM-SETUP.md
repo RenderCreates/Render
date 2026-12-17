@@ -25,7 +25,11 @@ The Netlify publish directory is `dist`; the build allowlists the public assets 
 
 `npm ci`, `npm test`, `npm run build`.
 
-Tests use a disposable local Postgres engine and a dummy test password, never the live database. For a local Netlify environment, use `netlify dev` and apply migrations locally with `netlify database migrations apply`.
+Tests use a disposable local Postgres engine and a dummy test password, never the live database. Run `npm ci`, `npm audit`, `npm test` and `npm run build` before publishing.
+
+The optional Netlify CLI is excluded from the app dependency tree because its development server and archive utilities had unresolved security advisories. Builds and tests run without it. For local Netlify emulation, use a separately installed, security-reviewed CLI with `netlify dev` and apply migrations only to a local database with `netlify database migrations apply`.
+
+The build generates the homepage Content Security Policy in `dist/_headers`. Review the allowed origins and early inline scripts when adding any integration. Keep secrets in Netlify's function environment. Enable MFA on GitHub, Netlify, the domain registrar and the recovery email account. Keep recovery codes offline.
 
 Netlify is connected to `Vornato/Render` with continuous deployment from `main`, build command `npm run build`, publish directory `dist`, and the functions directory in `netlify.toml`. Production is public; previews require Netlify team login. Preview contexts have no production admin secrets. Add separate test secrets if previews need authenticated CRM testing.
 

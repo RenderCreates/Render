@@ -12,7 +12,6 @@
   },
   "devDependencies": {
     "@netlify/database-dev": "^1.0.1",
-    "netlify-cli": "^27.12.1",
     "pg": "^8.23.1"
   }
 }
