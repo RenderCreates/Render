@@ -1,4 +1,4 @@
-import {ApiError,body,cookie,createSession,failure,hash,json,query,rate,sameOrigin,session,verifyPassword} from '../../server/core.mjs';
+import {ApiError,adminRequest,body,cookie,createSession,failure,hash,json,query,rate,session,verifyPassword} from '../../server/core.mjs';
 export default async function handler(req,context){
   try{
     const route=new URL(req.url).pathname;
@@ -6,7 +6,7 @@ export default async function handler(req,context){
       const {csrf,expiresAt}=await session(req);return json({authenticated:true,csrf,expiresAt});
     }
     if(route==='/api/admin/login'&&req.method==='POST'){
-      sameOrigin(req);await rate(context,'login',8,900);
+      adminRequest(req);await rate(context,'login',8,900);
       const input=await body(req);
       if(typeof input.password!=='string'||input.password.length<1||input.password.length>128)throw new ApiError(401,'invalid_password');
       if(!await verifyPassword(input.password))throw new ApiError(401,'invalid_password');

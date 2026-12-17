@@ -41,6 +41,24 @@ test('password checked on server and session cookie is private',async()=>{
   const response=await auth(request('/api/admin/login','POST',{password}),{ip:'admin'});assert.equal(response.status,200);const setCookie=response.headers.get('set-cookie');assert.match(setCookie,/HttpOnly; Secure; SameSite=Strict/);assert.ok(setCookie.startsWith(COOKIE+'='));adminCookie=setCookie.split(';')[0];csrf=(await response.json()).csrf;
   const result=await auth(request('/api/admin/session','GET',undefined,{auth:true}),{});assert.equal(result.status,200);assert.equal((await result.json()).csrf,csrf);
 });
+test('admin reads reject foreign origins and sibling-site browser requests',async()=>{
+  for(const headers of [{Origin:'https://other.test'},{'Sec-Fetch-Site':'same-site'},{'Sec-Fetch-Site':'cross-site'}]){
+    for(const [handler,path] of [[auth,'/api/admin/session'],[leads,'/api/admin/leads']]){
+      const r=await handler(request(path,'GET',undefined,{auth:true,headers}));
+      assert.equal(r.status,403);
+      assert.match(r.headers.get('cache-control'),/no-store/);
+    }
+  }
+  const localRead=request('/api/admin/session','GET',undefined,{auth:true,headers:{'Sec-Fetch-Site':'same-origin'}});
+  localRead.headers.delete('origin');
+  assert.equal((await auth(localRead)).status,200);
+});
+test('JSON parsing accepts parameters but rejects unrelated media types',async()=>{
+  for(const [type,expected] of [['application/json; charset=utf-8',202],['application/jsonp',415]]){
+    const req=request('/api/callback','POST',{website:'bot'},{headers:{'Content-Type':type}});
+    assert.equal((await callback(req,{ip:'check'})).status,expected);
+  }
+});
 test('CRM search/filter/pagination and count summaries use stored data',async()=>{
   const r=await leads(request('/api/admin/leads?q=Render&status=unlisted','GET',undefined,{auth:true}));assert.equal(r.status,200);const data=await r.json();assert.equal(data.total,1);assert.equal(data.leads[0].id,leadId);assert.equal(data.counts.unlisted,1);assert.equal(data.page,1);assert.equal(data.limit,25);
   const escaped=await leads(request('/api/admin/leads?q=%25','GET',undefined,{auth:true}));assert.equal((await escaped.json()).total,0);

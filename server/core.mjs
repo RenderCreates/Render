@@ -20,7 +20,7 @@ export function failure(error,extra={}){
   return json({error:error instanceof ApiError?error.code:'unavailable'},error instanceof ApiError?error.status:503,extra);
 }
 export async function body(req){
-  if(!req.headers.get('content-type')?.startsWith('application/json')) throw new ApiError(415,'invalid_format');
+  if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') throw new ApiError(415,'invalid_format');
   const reader=req.body?.getReader(); if(!reader)throw new ApiError(400,'invalid_request');
   let size=0;const chunks=[];
   try {while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>16384){await reader.cancel();throw new ApiError(413,'too_large');}chunks.push(value);}}
@@ -31,6 +31,12 @@ export async function body(req){
 }
 export function sameOrigin(req){
   if(req.headers.get('origin')!==new URL(req.url).origin)throw new ApiError(403,'forbidden');
+}
+export function adminRequest(req){
+  // Same-origin GET requests can omit Origin. Refuse requests from sibling sites too.
+  const site=req.headers.get('sec-fetch-site');
+  if(site && site!=='same-origin')throw new ApiError(403,'forbidden');
+  if(req.headers.has('origin') || req.method!=='GET')sameOrigin(req);
 }
 export function publicOrigin(req){
   const origin=req.headers.get('origin');
@@ -80,6 +86,7 @@ function sessionToken(req){
   if(!/^[a-f0-9]{64}$/.test(token))throw new ApiError(401,'unauthorized');return token;
 }
 export async function session(req,mutation=false){
+  adminRequest(req);
   const token=sessionToken(req);const csrf=hash('csrf:'+token);
   const [row]=await query('SELECT expires_at FROM render_admin_sessions WHERE token_hash=$1 AND expires_at>now()',[hash('session:'+token)]);
   if(!row)throw new ApiError(401,'unauthorized');

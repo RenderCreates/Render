@@ -24,10 +24,28 @@
     if(!response.ok){const error=new Error(data.error||'unavailable');error.status=response.status;throw error;}return data;
   }
   function errorMessage(error){if(error.status===429)return t('Too many attempts. Please try again in 15 minutes.');if(error.status===401)return t('Please check your password.');return t('Could not connect. Please try again.');}
+  let expiryTimer,expiresAt=0;
   function showLogin(message=''){
+    clearTimeout(expiryTimer);
+    expiresAt=0;
+    $('#search').value='';
+    filter='all';page=1;total=0;
+    counts={all:0,unlisted:0,hot:0,cold:0};
+    $('#workspace-status').textContent='';
     requestNumber++;csrf='';leads=[];selected=null;dirty=false;$('#lead-list').replaceChildren();$('#lead-detail').replaceChildren();$('#workspace').hidden=true;$('#login-view').hidden=false;$('#admin-password').value='';$('#login-status').textContent=message;
   }
-  async function showWorkspace(data){csrf=data.csrf;$('#login-view').hidden=true;$('#workspace').hidden=false;await load();}
+  function hideExpired(){
+    if(expiresAt && Date.now()>=expiresAt)showLogin(t('Your session has expired. Sign in again.'));
+  }
+  document.addEventListener('visibilitychange',hideExpired);
+  window.addEventListener('pageshow',hideExpired);
+  async function showWorkspace(data){
+    clearTimeout(expiryTimer);
+    expiresAt=Date.parse(data.expiresAt);
+    if(!Number.isFinite(expiresAt)||expiresAt<=Date.now())return showLogin(t('Your session has expired. Sign in again.'));
+    expiryTimer=setTimeout(hideExpired,expiresAt-Date.now()+50);
+    csrf=data.csrf;$('#login-view').hidden=true;$('#workspace').hidden=false;await load();
+  }
   function mayLeave(){return !dirty||window.confirm(t('You have unsaved notes. Continue without saving?'));}
   function badge(value){const span=el('span','badge '+value);span.append(el('i','dot '+value),el('span','',statusText(value)));return span;}
   function renderList(){
