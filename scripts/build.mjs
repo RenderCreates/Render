@@ -31,6 +31,14 @@ await cp(path.join(root,'assets'),path.join(output,'assets'),{
   }
 });
 
+// Register a separate Netlify form without client details.
+await writeFile(path.join(output,'callback-alert.html'),`<!doctype html>
+<meta name="robots" content="noindex,nofollow">
+<title>Render Studio</title>
+<form hidden name="render-callback-alert" method="POST" data-netlify="true">
+  <input name="dashboard">
+  <input name="reference">
+</form>`);
 // Authorize only the two early language and splash scripts in the published HTML.
 const html=(await readFile(path.join(output,'index.html'),'utf8')).replace(/\r\n?/g,'\n');
 const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];

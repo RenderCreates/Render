@@ -35,7 +35,9 @@ Netlify is connected to `Vornato/Render` with continuous deployment from `main`,
 
 The project uses the existing Netlify Free plan, including its usage limits. No paid plan or add-on is required for this implementation.
 
-Existing website contact links and all portfolio films are preserved. No automatic customer messages or email notifications are configured.
+Existing website contact links and all portfolio films are preserved. Customers receive no automated email. Enable Netlify Forms detection before deploying. In Forms > Submission notifications, add an email notification for render-callback-alert only, with subject "Render Studio | New callback request". Verify the recipient if prompted. Test with a synthetic alert and confirm delivery. Treat the form notification as an untrusted hint and open https://rendercreates.com/admin/ directly to verify the lead.
+
+The production callback posts only the admin URL and a generated reference after a successful insert. Duplicate request keys skip the alert. Delivery is best effort. Check callback function logs and Forms spam if a saved request has no email.
 
 ## Custom domain
 

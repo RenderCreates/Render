@@ -79,3 +79,29 @@ test('logout revokes a session; expired sessions cannot access leads',async()=>{
   assert.equal((await auth(request('/api/admin/logout','POST',{}, {auth:true}),{})).status,200);assert.equal((await leads(request('/api/admin/leads','GET',undefined,{auth:true}))).status,401);
   const r=await auth(request('/api/admin/login','POST',{password}),{ip:'new-admin'});adminCookie=r.headers.get('set-cookie').split(';')[0];csrf=(await r.json()).csrf;await query("UPDATE render_admin_sessions SET expires_at=now()-interval '1 minute'");assert.equal((await leads(request('/api/admin/leads','GET',undefined,{auth:true}))).status,401);
 });
+
+test('production alerts follow inserts only and never contain client input',async t=>{
+  const prod='https://rendercreates.com';
+  const submit=data=>callback(new Request(prod+'/api/callback',{
+    method:'POST',headers:{Origin:prod,'Content-Type':'application/json'},body:JSON.stringify(data)
+  }),{ip:'notification-test'});
+  const send=t.mock.method(globalThis,'fetch',async()=>new Response('ok'));
+  const data=input();
+  assert.equal((await submit({...data,website:'bot'})).status,202);
+  assert.equal((await submit({...data,consent:false})).status,400);
+  assert.equal(send.mock.callCount(),0);
+  for(let i=0;i<2;i++)assert.equal((await submit(data)).status,201);
+  assert.equal(send.mock.callCount(),1);
+  const [url,options]=send.mock.calls[0].arguments;
+  assert.equal(url,prod+'/');
+  const [saved]=await query('SELECT id FROM render_leads WHERE request_key=$1',[data.requestKey]);
+  assert.deepEqual(Object.fromEntries(options.body),{
+    'form-name':'render-callback-alert',dashboard:prod+'/admin/',reference:saved.id
+  });
+  const log=t.mock.method(console,'error',()=>{});
+  send.mock.mockImplementation(async()=>{throw Error('offline')});
+  const other=input();
+  assert.equal((await submit(other)).status,201);
+  assert.equal(log.mock.callCount(),1);
+  assert.equal((await query('SELECT id FROM render_leads WHERE request_key=$1',[other.requestKey])).length,1);
+});
